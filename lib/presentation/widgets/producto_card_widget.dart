@@ -36,9 +36,9 @@ class ProductoCardWidget extends StatelessWidget {
                     ? Image.network(
                         producto.imagenUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _placeholder(),
+                        errorBuilder: (_, _, _) => _placeholder(context),
                       )
-                    : _placeholder(),
+                    : _placeholder(context),
               ),
             ),
             const SizedBox(width: 12),
@@ -99,13 +99,14 @@ class ProductoCardWidget extends StatelessWidget {
     );
   }
 
-  Widget _placeholder() {
+  Widget _placeholder(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      color: Colors.grey.shade200,
-      child: const Icon(
+      color: colorScheme.surfaceContainerHighest,
+      child: Icon(
         Icons.inventory_2_outlined,
         size: 32,
-        color: Colors.grey,
+        color: colorScheme.primary.withValues(alpha: 0.45),
       ),
     );
   }

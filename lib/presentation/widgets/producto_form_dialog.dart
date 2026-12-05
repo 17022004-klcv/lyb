@@ -375,10 +375,14 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                                 _imagenUrlActual!.isNotEmpty)
                           ? Image.network(_imagenUrlActual!, fit: BoxFit.cover)
                           : Container(
-                              color: Colors.grey.shade200,
-                              child: const Icon(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
+                              child: Icon(
                                 Icons.photo_outlined,
-                                color: Colors.grey,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withValues(alpha: 0.45),
                               ),
                             ),
                     ),
@@ -447,9 +451,12 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                 ],
               ),
               if (_receta.isEmpty)
-                const Text(
+                Text(
                   'Sin ingredientes aún (puedes dejarla así o agregar insumos).',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 )
               else
                 ...List.generate(_receta.length, (i) {

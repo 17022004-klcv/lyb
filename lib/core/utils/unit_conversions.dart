@@ -9,8 +9,9 @@ class UnitConversions {
   static String normalizar(String unidad) {
     final limpia = unidad.trim().toLowerCase();
     if (limpia == 'gr' || limpia == 'gramo' || limpia == 'gramos') return 'g';
-    if (limpia == 'kilo' || limpia == 'kilos' || limpia == 'kilogramo')
+    if (limpia == 'kilo' || limpia == 'kilos' || limpia == 'kilogramo') {
       return 'kg';
+    }
     if (limpia == 'libra' || limpia == 'libras' || limpia == 'lbs') return 'lb';
     if (limpia == 'onza' || limpia == 'onzas' || limpia == 'ozs') return 'oz';
     if (limpia == 'mililitro' || limpia == 'mililitros') return 'ml';
