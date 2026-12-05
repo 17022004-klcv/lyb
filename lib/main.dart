@@ -1,121 +1,112 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'data/datasources/cloudinary_datasource.dart';
+import 'data/datasources/firestore_datasource.dart';
+import 'data/repositories_impl/capital_repository_impl.dart';
+import 'data/repositories_impl/imagen_repository_impl.dart';
+import 'data/repositories_impl/insumo_repository_impl.dart';
+import 'data/repositories_impl/producto_repository_impl.dart';
+import 'data/repositories_impl/venta_repository_impl.dart';
+import 'domain/usecases/calcular_balance_inversion.dart';
+import 'domain/usecases/calcular_finanzas_producto.dart';
+import 'domain/usecases/registrar_venta.dart';
+import 'presentation/pages/insumos_page.dart';
+import 'presentation/pages/productos_page.dart';
+import 'presentation/pages/resumen_page.dart';
+import 'presentation/state/finanzas_controller.dart';
+import 'presentation/state/insumos_controller.dart';
+import 'presentation/state/productos_controller.dart';
 
-void main() {
-  runApp(const MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: '.env');
+  await Firebase.initializeApp();
+
+  final firestoreDs = FirestoreDatasource();
+  final cloudinaryDs = CloudinaryDatasource(
+    cloudName: dotenv.env['CLOUDINARY_CLOUD_NAME'] ?? '',
+    uploadPreset: dotenv.env['CLOUDINARY_UPLOAD_PRESET'] ?? '',
+  );
+
+  final insumoRepo = InsumoRepositoryImpl(firestoreDs);
+  final productoRepo = ProductoRepositoryImpl(firestoreDs);
+  final ventaRepo = VentaRepositoryImpl(firestoreDs);
+  final capitalRepo = CapitalRepositoryImpl(firestoreDs);
+  final imagenRepo = ImagenRepositoryImpl(cloudinaryDs);
+
+  final calcularFinanzas = CalcularFinanzasProducto();
+  final registrarVenta = RegistrarVenta(ventaRepo, calcularFinanzas);
+  final calcularBalance = CalcularBalanceInversion();
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => InsumosController(insumoRepo)),
+        ChangeNotifierProvider(
+          create: (_) =>
+              ProductosController(productoRepo, imagenRepo, calcularFinanzas),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => FinanzasController(
+            ventaRepo,
+            capitalRepo,
+            registrarVenta,
+            calcularBalance,
+          ),
+        ),
+      ],
+      child: const VelasJabonesApp(),
+    ),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class VelasJabonesApp extends StatefulWidget {
+  const VelasJabonesApp({super.key});
 
-  // This widget is the root of your application.
+  @override
+  State<VelasJabonesApp> createState() => _VelasJabonesAppState();
+}
+
+class _VelasJabonesAppState extends State<VelasJabonesApp> {
+  int _indiceActual = 0;
+
+  final List<Widget> _paginas = const [
+    ResumenPage(),
+    ProductosPage(),
+    InsumosPage(),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      title: 'Cuentas Velas y Jabones',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      home: Scaffold(
+        body: _paginas[_indiceActual],
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _indiceActual,
+          onDestinationSelected: (idx) => setState(() => _indiceActual = idx),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.pie_chart_outline),
+              selectedIcon: Icon(Icons.pie_chart),
+              label: 'Resumen',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.local_fire_department_outlined),
+              selectedIcon: Icon(Icons.local_fire_department),
+              label: 'Productos',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: 'Insumos',
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
       ),
     );
   }
