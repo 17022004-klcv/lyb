@@ -1,30 +1,36 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lyb/main.dart';
+import 'package:lyb/domain/entities/producto.dart';
+import 'package:lyb/domain/usecases/calcular_finanzas_producto.dart';
+import 'package:lyb/presentation/widgets/producto_card_widget.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('ProductoCardWidget muestra el nombre del producto', (
+    WidgetTester tester,
+  ) async {
+    const producto = Producto(
+      id: 'p1',
+      nombre: 'Vela de lavanda',
+      categoria: 'vela',
+      precioVenta: 10,
+      costosExtra: 1,
+    );
+    const finanzas = ResumenFinancieroProducto(
+      costoMateriales: 2,
+      costoUnitarioTotal: 3,
+      gananciaUnitaria: 7,
+      margenPorcentaje: 70,
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ProductoCardWidget(producto: producto, finanzas: finanzas),
+        ),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Vela de lavanda'), findsOneWidget);
   });
 }

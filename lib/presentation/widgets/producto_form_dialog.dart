@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/unit_conversions.dart';
 import '../../domain/entities/insumo.dart';
 import '../../domain/entities/item_receta.dart';
 import '../../domain/entities/producto.dart';
@@ -9,6 +10,26 @@ import '../../domain/usecases/calcular_finanzas_producto.dart';
 import '../state/insumos_controller.dart';
 import '../state/productos_controller.dart';
 import 'margen_badge_widget.dart';
+
+class _OpcionPrecioSugerido {
+  final String nivel;
+  final double margenObjetivoPct;
+  final double precioBase;
+  final double precioRedondeado;
+  final double pasoRedondeo;
+  final double gananciaReal;
+  final double margenRealPct;
+
+  const _OpcionPrecioSugerido({
+    required this.nivel,
+    required this.margenObjetivoPct,
+    required this.precioBase,
+    required this.precioRedondeado,
+    required this.pasoRedondeo,
+    required this.gananciaReal,
+    required this.margenRealPct,
+  });
+}
 
 class ProductoFormDialog extends StatefulWidget {
   final Producto? productoExistente;
@@ -20,6 +41,17 @@ class ProductoFormDialog extends StatefulWidget {
 }
 
 class _ProductoFormDialogState extends State<ProductoFormDialog> {
+  static const List<String> _unidadesDisponibles = [
+    'g',
+    'oz',
+    'lb',
+    'kg',
+    'ml',
+    'l',
+    'fl_oz',
+    'unidad',
+  ];
+
   final ImagePicker _picker = ImagePicker();
   final CalcularFinanzasProducto _calculador = CalcularFinanzasProducto();
 
@@ -31,6 +63,7 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
   late List<ItemReceta> _receta;
   String? _imagenUrlActual;
   File? _imagenNuevaLocal;
+  double _pasoRedondeo = 0.25; // 0.25 o 0.50
   bool _guardando = false;
 
   @override
@@ -67,6 +100,49 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
     super.dispose();
   }
 
+  double _redondearAlPaso(double valor, double paso) {
+    if (paso <= 0) return (valor * 100).round() / 100.0;
+    // Evita imprecisiones binarias ligeras antes de ceil
+    final escalado = (valor / paso) - 1e-9;
+    return (escalado.ceil() * paso * 100).round() / 100.0;
+  }
+
+  List<_OpcionPrecioSugerido> _construirNiveles(double costoUnitarioTotal) {
+    if (costoUnitarioTotal <= 0) return const [];
+
+    const niveles = [
+      (nombre: 'Económico', margen: 40.0, divisor: 0.60),
+      (nombre: 'Estándar', margen: 50.0, divisor: 0.50),
+      (nombre: 'Detalle', margen: 60.0, divisor: 0.40),
+    ];
+
+    return niveles.map((n) {
+      final precioBaseExacto = costoUnitarioTotal / n.divisor;
+      final precioRed = _redondearAlPaso(precioBaseExacto, _pasoRedondeo);
+      final gananciaReal = precioRed - costoUnitarioTotal;
+      final margenRealPct = precioRed > 0
+          ? (gananciaReal / precioRed) * 100.0
+          : 0.0;
+
+      return _OpcionPrecioSugerido(
+        nivel: n.nombre,
+        margenObjetivoPct: n.margen,
+        precioBase: (precioBaseExacto * 100).round() / 100.0,
+        precioRedondeado: precioRed,
+        pasoRedondeo: _pasoRedondeo,
+        gananciaReal: gananciaReal,
+        margenRealPct: margenRealPct,
+      );
+    }).toList();
+  }
+
+  void _aplicarPrecio(double precio) {
+    _precioCtrl.text = precio.toStringAsFixed(2);
+    _precioCtrl.selection = TextSelection.fromPosition(
+      TextPosition(offset: _precioCtrl.text.length),
+    );
+  }
+
   Future<void> _seleccionarImagen(ImageSource origen) async {
     final picked = await _picker.pickImage(
       source: origen,
@@ -87,7 +163,11 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
       return;
     }
 
-    String insumoSeleccionadoId = insumosDisponibles.first.id;
+    Insumo insumoSeleccionado = insumosDisponibles.first;
+    String unidadEntrada =
+        _unidadesDisponibles.contains(insumoSeleccionado.unidad)
+        ? insumoSeleccionado.unidad
+        : 'g';
     final cantidadCtrl = TextEditingController();
 
     await showDialog(
@@ -99,7 +179,7 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                initialValue: insumoSeleccionadoId,
+                initialValue: insumoSeleccionado.id,
                 decoration: const InputDecoration(labelText: 'Insumo'),
                 items: insumosDisponibles
                     .map(
@@ -110,8 +190,31 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                     )
                     .toList(),
                 onChanged: (val) {
+                  if (val == null) return;
+                  final encontrado = insumosDisponibles.firstWhere(
+                    (i) => i.id == val,
+                  );
+                  setModalState(() {
+                    insumoSeleccionado = encontrado;
+                    unidadEntrada =
+                        _unidadesDisponibles.contains(encontrado.unidad)
+                        ? encontrado.unidad
+                        : 'g';
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: unidadEntrada,
+                decoration: const InputDecoration(
+                  labelText: 'Unidad de medida',
+                ),
+                items: _unidadesDisponibles
+                    .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                    .toList(),
+                onChanged: (val) {
                   if (val != null) {
-                    setModalState(() => insumoSeleccionadoId = val);
+                    setModalState(() => unidadEntrada = val);
                   }
                 },
               ),
@@ -121,8 +224,8 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Cantidad en unidad base del insumo',
+                decoration: InputDecoration(
+                  labelText: 'Cantidad en $unidadEntrada',
                 ),
               ),
             ],
@@ -134,26 +237,44 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
             ),
             FilledButton(
               onPressed: () {
-                final cant =
+                final cantIngresada =
                     double.tryParse(cantidadCtrl.text.replaceAll(',', '.')) ??
                     0.0;
-                if (cant <= 0) return;
+                if (cantIngresada <= 0) return;
+
+                final convertido = UnitConversions.convertir(
+                  valor: cantIngresada,
+                  desde: unidadEntrada,
+                  hacia: insumoSeleccionado.unidad,
+                );
+
+                final cantidadEnUnidadBase = convertido ?? cantIngresada;
+                if (convertido == null &&
+                    unidadEntrada != insumoSeleccionado.unidad) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'No se pudo convertir de $unidadEntrada a ${insumoSeleccionado.unidad}; se usó el valor directo.',
+                      ),
+                    ),
+                  );
+                }
 
                 setState(() {
                   final idx = _receta.indexWhere(
-                    (r) => r.insumoId == insumoSeleccionadoId,
+                    (r) => r.insumoId == insumoSeleccionado.id,
                   );
                   if (idx >= 0) {
                     final anterior = _receta[idx];
                     _receta[idx] = ItemReceta(
                       insumoId: anterior.insumoId,
-                      cantidad: anterior.cantidad + cant,
+                      cantidad: anterior.cantidad + cantidadEnUnidadBase,
                     );
                   } else {
                     _receta.add(
                       ItemReceta(
-                        insumoId: insumoSeleccionadoId,
-                        cantidad: cant,
+                        insumoId: insumoSeleccionado.id,
+                        cantidad: cantidadEnUnidadBase,
                       ),
                     );
                   }
@@ -228,6 +349,7 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
     );
 
     final resumen = _calculador(producto: borrador, insumosPorId: insumosPorId);
+    final niveles = _construirNiveles(resumen.costoUnitarioTotal);
 
     return AlertDialog(
       title: Text(
@@ -240,7 +362,6 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Vista previa de imagen + botones galería/cámara
               Row(
                 children: [
                   ClipRRect(
@@ -300,28 +421,22 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                 ),
               ),
               TextField(
-                controller: _precioCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Precio de venta (\$)',
-                ),
-              ),
-              TextField(
                 controller: _extraCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Costos extra por unidad (\$)',
+                  labelText: 'Envase / empaque / extras por unidad (\$)',
                 ),
               ),
               const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Receta', style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    'Receta (1 unidad)',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   TextButton.icon(
                     onPressed: _guardando
                         ? null
@@ -349,7 +464,7 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(insumo?.nombre ?? 'Insumo no encontrado'),
                     subtitle: Text(
-                      '${item.cantidad} ${insumo?.unidad ?? ''}  •  \$${costoItem.toStringAsFixed(2)}',
+                      '${item.cantidad.toStringAsFixed(4)} ${insumo?.unidad ?? ''}  •  \$${costoItem.toStringAsFixed(2)}',
                     ),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline, size: 20),
@@ -359,10 +474,65 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                 }),
               const SizedBox(height: 10),
               Text(
-                'Costo unitario estimado: \$${resumen.costoUnitarioTotal.toStringAsFixed(2)}',
+                'Costo unitario total (C): \$${resumen.costoUnitarioTotal.toStringAsFixed(2)}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
+              if (niveles.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Redondeo práctico:',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    SegmentedButton<double>(
+                      segments: const [
+                        ButtonSegment(value: 0.25, label: Text('\$0.25')),
+                        ButtonSegment(value: 0.50, label: Text('\$0.50')),
+                      ],
+                      selected: {_pasoRedondeo},
+                      onSelectionChanged: (sel) {
+                        setState(() => _pasoRedondeo = sel.first);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ...niveles.map(
+                  (op) => Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        '${op.nivel} (${op.margenObjetivoPct.toStringAsFixed(1)}%): \$${op.precioRedondeado.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Base: \$${op.precioBase.toStringAsFixed(2)}  •  Ganancia real: \$${op.gananciaReal.toStringAsFixed(2)} (${op.margenRealPct.toStringAsFixed(1)}%)',
+                      ),
+                      trailing: TextButton(
+                        onPressed: () => _aplicarPrecio(op.precioRedondeado),
+                        child: const Text('Usar'),
+                      ),
+                      onTap: () => _aplicarPrecio(op.precioRedondeado),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
+              TextField(
+                controller: _precioCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Precio de venta final (\$)',
+                  helperText:
+                      'Toca un nivel sugerido o escribe el precio manualmente',
+                ),
+              ),
+              const SizedBox(height: 8),
               MargenBadgeWidget(
                 gananciaUnitaria: resumen.gananciaUnitaria,
                 margenPorcentaje: resumen.margenPorcentaje,
