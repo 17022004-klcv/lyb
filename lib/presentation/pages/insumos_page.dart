@@ -6,6 +6,32 @@ import '../state/insumos_controller.dart';
 class InsumosPage extends StatelessWidget {
   const InsumosPage({super.key});
 
+  static const Color _rositaInput = Color(0xFFFCE4EC);
+  static const Color _bordeRosita = Color(0xFFF48FB1);
+  static const Color _fondoDialogo = Color(0xFFF7F5F6);
+
+  InputDecoration _decoracionInput(BuildContext context, String labelText) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return InputDecoration(
+      labelText: labelText,
+      filled: true,
+      fillColor: _rositaInput,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _bordeRosita),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _bordeRosita),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: primary, width: 1.8),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<InsumosController>();
@@ -22,7 +48,7 @@ class InsumosPage extends StatelessWidget {
           : controller.insumos.isEmpty
           ? const Center(
               child: Text(
-                'Aún no hay insumos. Agrega parafina, esencias o bases de jabón.',
+                'No hay insumos. Agrega parafina, esencias o bases de jabón.',
               ),
             )
           : ListView.builder(
@@ -74,32 +100,40 @@ class InsumosPage extends StatelessWidget {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: _fondoDialogo,
         title: Text(insumoExistente == null ? 'Nuevo insumo' : 'Editar insumo'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nombreCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nombre (ej. Parafina, Base jabón)',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nombreCtrl,
+                decoration: _decoracionInput(
+                  ctx,
+                  'Nombre (ej. Parafina, Base jabón)',
+                ),
               ),
-            ),
-            TextField(
-              controller: unidadCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Unidad base (oz, g, ml, unidad)',
+              const SizedBox(height: 14),
+              TextField(
+                controller: unidadCtrl,
+                decoration: _decoracionInput(
+                  ctx,
+                  'Unidad base (oz, g, ml, unidad)',
+                ),
               ),
-            ),
-            TextField(
-              controller: precioCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: 14),
+              TextField(
+                controller: precioCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: _decoracionInput(
+                  ctx,
+                  'Precio por unidad base (\$)',
+                ),
               ),
-              decoration: const InputDecoration(
-                labelText: 'Precio por unidad base (\$)',
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
