@@ -30,38 +30,63 @@ void main() async {
   await Firebase.initializeApp();
 
   final authDs = AuthDatasource();
-  final firestoreDs = FirestoreDatasource();
+  final baseFirestoreDs = FirestoreDatasource();
   final cloudinaryDs = CloudinaryDatasource(
     cloudName: dotenv.env['CLOUDINARY_CLOUD_NAME'] ?? '',
     uploadPreset: dotenv.env['CLOUDINARY_UPLOAD_PRESET'] ?? '',
   );
 
-  final insumoRepo = InsumoRepositoryImpl(firestoreDs);
-  final productoRepo = ProductoRepositoryImpl(firestoreDs);
-  final ventaRepo = VentaRepositoryImpl(firestoreDs);
-  final capitalRepo = CapitalRepositoryImpl(firestoreDs);
   final imagenRepo = ImagenRepositoryImpl(cloudinaryDs);
-
   final calcularFinanzas = CalcularFinanzasProducto();
-  final registrarVenta = RegistrarVenta(ventaRepo, calcularFinanzas);
   final calcularBalance = CalcularBalanceInversion();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthController(authDs)),
-        ChangeNotifierProvider(create: (_) => InsumosController(insumoRepo)),
-        ChangeNotifierProvider(
-          create: (_) =>
-              ProductosController(productoRepo, imagenRepo, calcularFinanzas),
+        ProxyProvider<AuthController, FirestoreDatasource>(
+          update: (_, auth, __) => baseFirestoreDs.conEspacio(auth.espacioId),
         ),
-        ChangeNotifierProvider(
-          create: (_) => FinanzasController(
-            ventaRepo,
-            capitalRepo,
-            registrarVenta,
-            calcularBalance,
+        ChangeNotifierProxyProvider<FirestoreDatasource, InsumosController>(
+          create: (_) =>
+              InsumosController(InsumoRepositoryImpl(baseFirestoreDs)),
+          update: (_, ds, __) => InsumosController(InsumoRepositoryImpl(ds)),
+        ),
+        ChangeNotifierProxyProvider<FirestoreDatasource, ProductosController>(
+          create: (_) => ProductosController(
+            ProductoRepositoryImpl(baseFirestoreDs),
+            imagenRepo,
+            calcularFinanzas,
           ),
+          update: (_, ds, __) => ProductosController(
+            ProductoRepositoryImpl(ds),
+            imagenRepo,
+            calcularFinanzas,
+          ),
+        ),
+        ChangeNotifierProxyProvider<FirestoreDatasource, FinanzasController>(
+          create: (_) {
+            final ventaRepo = VentaRepositoryImpl(baseFirestoreDs);
+            final capitalRepo = CapitalRepositoryImpl(baseFirestoreDs);
+            final registrarVenta = RegistrarVenta(ventaRepo, calcularFinanzas);
+            return FinanzasController(
+              ventaRepo,
+              capitalRepo,
+              registrarVenta,
+              calcularBalance,
+            );
+          },
+          update: (_, ds, __) {
+            final ventaRepo = VentaRepositoryImpl(ds);
+            final capitalRepo = CapitalRepositoryImpl(ds);
+            final registrarVenta = RegistrarVenta(ventaRepo, calcularFinanzas);
+            return FinanzasController(
+              ventaRepo,
+              capitalRepo,
+              registrarVenta,
+              calcularBalance,
+            );
+          },
         ),
       ],
       child: const VelasJabonesApp(),

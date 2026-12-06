@@ -6,9 +6,14 @@ import '../models/venta_model.dart';
 
 class FirestoreDatasource {
   final FirebaseFirestore _db;
+  final String espacioId;
 
-  FirestoreDatasource({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+  FirestoreDatasource({FirebaseFirestore? firestore, this.espacioId = '1'})
+    : _db = firestore ?? FirebaseFirestore.instance;
+
+  FirestoreDatasource conEspacio(String nuevoEspacioId) {
+    return FirestoreDatasource(firestore: _db, espacioId: nuevoEspacioId);
+  }
 
   CollectionReference<Map<String, dynamic>> get _insumosRef =>
       _db.collection('insumos');
@@ -22,15 +27,37 @@ class FirestoreDatasource {
   CollectionReference<Map<String, dynamic>> get _movimientosRef =>
       _db.collection('movimientos_capital');
 
+  bool _perteneceAlEspacio(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final docEspacio = data['espacioId'];
+    if (espacioId == '1') {
+      return docEspacio == '1' || docEspacio == null;
+    }
+    return docEspacio == espacioId;
+  }
+
+  Map<String, dynamic> _conEspacioId(Map<String, dynamic> data) {
+    return {...data, 'espacioId': espacioId};
+  }
+
   // --- Insumos ---
   Stream<List<InsumoModel>> observarInsumos() {
-    return _insumosRef.orderBy('nombre').snapshots().map(
-          (snap) => snap.docs.map((doc) => InsumoModel.fromFirestore(doc)).toList(),
-        );
+    return _insumosRef.snapshots().map((snap) {
+      final lista = snap.docs
+          .where((doc) => _perteneceAlEspacio(doc.data()))
+          .map((doc) => InsumoModel.fromFirestore(doc))
+          .toList();
+      lista.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+      return lista;
+    });
   }
 
   Future<void> guardarInsumo(InsumoModel model) {
-    return _insumosRef.doc(model.id).set(model.toMap(), SetOptions(merge: true));
+    return _insumosRef
+        .doc(model.id)
+        .set(_conEspacioId(model.toMap()), SetOptions(merge: true));
   }
 
   Future<void> eliminarInsumo(String id) {
@@ -39,13 +66,22 @@ class FirestoreDatasource {
 
   // --- Productos ---
   Stream<List<ProductoModel>> observarProductos() {
-    return _productosRef.orderBy('nombre').snapshots().map(
-          (snap) => snap.docs.map((doc) => ProductoModel.fromFirestore(doc)).toList(),
-        );
+    return _productosRef.snapshots().map((snap) {
+      final lista = snap.docs
+          .where((doc) => _perteneceAlEspacio(doc.data()))
+          .map((doc) => ProductoModel.fromFirestore(doc))
+          .toList();
+      lista.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+      return lista;
+    });
   }
 
   Future<void> guardarProducto(ProductoModel model) {
-    return _productosRef.doc(model.id).set(model.toMap(), SetOptions(merge: true));
+    return _productosRef
+        .doc(model.id)
+        .set(_conEspacioId(model.toMap()), SetOptions(merge: true));
   }
 
   Future<void> eliminarProducto(String id) {
@@ -54,24 +90,33 @@ class FirestoreDatasource {
 
   // --- Ventas ---
   Stream<List<VentaModel>> observarVentas() {
-    return _ventasRef.orderBy('fecha', descending: true).snapshots().map(
-          (snap) => snap.docs.map((doc) => VentaModel.fromFirestore(doc)).toList(),
-        );
+    return _ventasRef.snapshots().map((snap) {
+      final lista = snap.docs
+          .where((doc) => _perteneceAlEspacio(doc.data()))
+          .map((doc) => VentaModel.fromFirestore(doc))
+          .toList();
+      lista.sort((a, b) => b.fecha.compareTo(a.fecha));
+      return lista;
+    });
   }
 
   Future<void> registrarVenta(VentaModel model) {
-    return _ventasRef.doc(model.id).set(model.toMap());
+    return _ventasRef.doc(model.id).set(_conEspacioId(model.toMap()));
   }
 
   // --- Movimientos de Capital ---
   Stream<List<MovimientoCapitalModel>> observarMovimientos() {
-    return _movimientosRef.orderBy('fecha', descending: true).snapshots().map(
-          (snap) =>
-              snap.docs.map((doc) => MovimientoCapitalModel.fromFirestore(doc)).toList(),
-        );
+    return _movimientosRef.snapshots().map((snap) {
+      final lista = snap.docs
+          .where((doc) => _perteneceAlEspacio(doc.data()))
+          .map((doc) => MovimientoCapitalModel.fromFirestore(doc))
+          .toList();
+      lista.sort((a, b) => b.fecha.compareTo(a.fecha));
+      return lista;
+    });
   }
 
   Future<void> registrarMovimiento(MovimientoCapitalModel model) {
-    return _movimientosRef.doc(model.id).set(model.toMap());
+    return _movimientosRef.doc(model.id).set(_conEspacioId(model.toMap()));
   }
 }
