@@ -14,6 +14,7 @@ import 'data/repositories_impl/venta_repository_impl.dart';
 import 'domain/usecases/calcular_balance_inversion.dart';
 import 'domain/usecases/calcular_finanzas_producto.dart';
 import 'domain/usecases/registrar_venta.dart';
+import 'presentation/pages/gastos_page.dart';
 import 'presentation/pages/insumos_page.dart';
 import 'presentation/pages/login_page.dart';
 import 'presentation/pages/productos_page.dart';
@@ -45,12 +46,12 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthController(authDs)),
         ProxyProvider<AuthController, FirestoreDatasource>(
-          update: (_, auth, __) => baseFirestoreDs.conEspacio(auth.espacioId),
+          update: (_, auth, _) => baseFirestoreDs.conEspacio(auth.espacioId),
         ),
         ChangeNotifierProxyProvider<FirestoreDatasource, InsumosController>(
           create: (_) =>
               InsumosController(InsumoRepositoryImpl(baseFirestoreDs)),
-          update: (_, ds, __) => InsumosController(InsumoRepositoryImpl(ds)),
+          update: (_, ds, _) => InsumosController(InsumoRepositoryImpl(ds)),
         ),
         ChangeNotifierProxyProvider<FirestoreDatasource, ProductosController>(
           create: (_) => ProductosController(
@@ -58,7 +59,7 @@ void main() async {
             imagenRepo,
             calcularFinanzas,
           ),
-          update: (_, ds, __) => ProductosController(
+          update: (_, ds, _) => ProductosController(
             ProductoRepositoryImpl(ds),
             imagenRepo,
             calcularFinanzas,
@@ -76,7 +77,7 @@ void main() async {
               calcularBalance,
             );
           },
-          update: (_, ds, __) {
+          update: (_, ds, _) {
             final ventaRepo = VentaRepositoryImpl(ds);
             final capitalRepo = CapitalRepositoryImpl(ds);
             final registrarVenta = RegistrarVenta(ventaRepo, calcularFinanzas);
@@ -141,6 +142,7 @@ class _HomeNavegacionState extends State<_HomeNavegacion> {
     ResumenPage(),
     ProductosPage(),
     VentasPage(),
+    GastosPage(),
     InsumosPage(),
   ];
 
@@ -166,6 +168,11 @@ class _HomeNavegacionState extends State<_HomeNavegacion> {
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Ventas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.payments_outlined),
+            selectedIcon: Icon(Icons.payments),
+            label: 'Gastos',
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),

@@ -14,4 +14,7 @@ class MovimientoCapital {
   });
 
   bool get esAporte => tipo == 'inversion';
+  bool get esCompraInsumo => tipo == 'compra_insumo';
+  bool get esGastoOperativo => tipo == 'gasto_operativo';
+  bool get esGasto => esCompraInsumo || esGastoOperativo;
 }

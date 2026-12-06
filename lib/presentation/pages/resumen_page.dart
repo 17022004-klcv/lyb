@@ -66,6 +66,19 @@ class _ResumenPageState extends State<ResumenPage> {
     );
     final double costoVentasPeriodo = ingresosPeriodo - gananciaPeriodo;
 
+    final gastosPeriodo = movimientosFiltrados.where((m) => m.esGasto).toList();
+    final double totalGastosPeriodo = gastosPeriodo.fold<double>(
+      0.0,
+      (acc, m) => acc + m.monto,
+    );
+    final double gastosMaterialesPeriodo = gastosPeriodo
+        .where((m) => m.esCompraInsumo)
+        .fold<double>(0.0, (acc, m) => acc + m.monto);
+    final double gastosOperativosPeriodo = gastosPeriodo
+        .where((m) => m.esGastoOperativo)
+        .fold<double>(0.0, (acc, m) => acc + m.monto);
+    final double balanceNetoPeriodo = gananciaPeriodo - totalGastosPeriodo;
+
     // Categoría principal: velas vs jabones
     final Map<String, Producto> productosPorId = {
       for (final p in productosCtrl.productos) p.id: p,
@@ -185,12 +198,20 @@ class _ResumenPageState extends State<ResumenPage> {
                 valor: '\$${inversionPeriodo.toStringAsFixed(2)}',
               ),
               _MetricaCard(
-                titulo: 'Ganancias',
+                titulo: 'Ventas',
+                valor: '\$${ingresosPeriodo.toStringAsFixed(2)}',
+              ),
+              _MetricaCard(
+                titulo: 'Ganancia bruta',
                 valor: '\$${gananciaPeriodo.toStringAsFixed(2)}',
               ),
               _MetricaCard(
-                titulo: 'Ventas',
-                valor: '\$${ingresosPeriodo.toStringAsFixed(2)}',
+                titulo: 'Gastos',
+                valor: '\$${totalGastosPeriodo.toStringAsFixed(2)}',
+              ),
+              _MetricaCard(
+                titulo: 'Balance neto',
+                valor: '\$${balanceNetoPeriodo.toStringAsFixed(2)}',
               ),
               _MetricaCard(
                 titulo: 'Costo de ventas',
@@ -198,7 +219,15 @@ class _ResumenPageState extends State<ResumenPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          _GastosPeriodoCard(
+            total: totalGastosPeriodo,
+            totalMateriales: gastosMaterialesPeriodo,
+            totalOperativos: gastosOperativosPeriodo,
+            cantidad: gastosPeriodo.length,
+          ),
+          const SizedBox(height: 14),
 
           // Gráfica Velas vs Jabones
           _GraficaCategoriasCard(
@@ -246,6 +275,78 @@ class _MetricaCard extends StatelessWidget {
             Text(
               valor,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GastosPeriodoCard extends StatelessWidget {
+  final double total;
+  final double totalMateriales;
+  final double totalOperativos;
+  final int cantidad;
+
+  const _GastosPeriodoCard({
+    required this.total,
+    required this.totalMateriales,
+    required this.totalOperativos,
+    required this.cantidad,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final base = total > 0 ? total : 1.0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.payments_outlined,
+                  size: 20,
+                  color: colorScheme.secondary,
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'Gastos del período',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const Spacer(),
+                Text(
+                  '$cantidad registro${cantidad == 1 ? '' : 's'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '\$${total.toStringAsFixed(2)}',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            _BarraProgresoItem(
+              etiqueta: 'Materiales / insumos',
+              montoTexto: '\$${totalMateriales.toStringAsFixed(2)}',
+              fraccion: (totalMateriales / base).clamp(0.0, 1.0),
+              color: colorScheme.secondary,
+            ),
+            const SizedBox(height: 10),
+            _BarraProgresoItem(
+              etiqueta: 'Gastos operativos',
+              montoTexto: '\$${totalOperativos.toStringAsFixed(2)}',
+              fraccion: (totalOperativos / base).clamp(0.0, 1.0),
+              color: colorScheme.tertiary,
             ),
           ],
         ),
