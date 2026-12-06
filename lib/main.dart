@@ -18,6 +18,7 @@ import 'presentation/pages/insumos_page.dart';
 import 'presentation/pages/login_page.dart';
 import 'presentation/pages/productos_page.dart';
 import 'presentation/pages/resumen_page.dart';
+import 'presentation/pages/ventas_page.dart';
 import 'presentation/state/auth_controller.dart';
 import 'presentation/state/finanzas_controller.dart';
 import 'presentation/state/insumos_controller.dart';
@@ -114,6 +115,7 @@ class _HomeNavegacionState extends State<_HomeNavegacion> {
   final List<Widget> _paginas = const [
     ResumenPage(),
     ProductosPage(),
+    VentasPage(),
     InsumosPage(),
   ];
 
@@ -134,6 +136,11 @@ class _HomeNavegacionState extends State<_HomeNavegacion> {
             icon: Icon(Icons.local_fire_department_outlined),
             selectedIcon: Icon(Icons.local_fire_department),
             label: 'Productos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Ventas',
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),

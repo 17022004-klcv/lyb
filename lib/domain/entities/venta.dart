@@ -20,4 +20,6 @@ class Venta {
     required this.margenPorcentaje,
     required this.fecha,
   });
+
+  double get totalVenta => precioUnitarioCobrado * cantidad;
 }

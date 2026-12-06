@@ -52,6 +52,11 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
     'unidad',
   ];
 
+  // Tono rosita para los inputs y tono suave para el fondo del diálogo
+  static const Color _rositaInput = Color(0xFFFCE4EC);
+  static const Color _bordeRosita = Color(0xFFF48FB1);
+  static const Color _fondoDialogo = Color(0xFFF7F5F6);
+
   final ImagePicker _picker = ImagePicker();
   final CalcularFinanzasProducto _calculador = CalcularFinanzasProducto();
 
@@ -100,9 +105,34 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
     super.dispose();
   }
 
+  InputDecoration _decoracionInput({
+    required String labelText,
+    String? helperText,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return InputDecoration(
+      labelText: labelText,
+      helperText: helperText,
+      filled: true,
+      fillColor: _rositaInput,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _bordeRosita),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _bordeRosita),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: primary, width: 1.8),
+      ),
+    );
+  }
+
   double _redondearAlPaso(double valor, double paso) {
     if (paso <= 0) return (valor * 100).round() / 100.0;
-    // Evita imprecisiones binarias ligeras antes de ceil
     final escalado = (valor / paso) - 1e-9;
     return (escalado.ceil() * paso * 100).round() / 100.0;
   }
@@ -174,13 +204,14 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: _fondoDialogo,
           title: const Text('Agregar insumo a la receta'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: insumoSeleccionado.id,
-                decoration: const InputDecoration(labelText: 'Insumo'),
+                decoration: _decoracionInput(labelText: 'Insumo'),
                 items: insumosDisponibles
                     .map(
                       (ins) => DropdownMenuItem(
@@ -203,12 +234,10 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                   });
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: unidadEntrada,
-                decoration: const InputDecoration(
-                  labelText: 'Unidad de medida',
-                ),
+                decoration: _decoracionInput(labelText: 'Unidad de medida'),
                 items: _unidadesDisponibles
                     .map((u) => DropdownMenuItem(value: u, child: Text(u)))
                     .toList(),
@@ -218,13 +247,13 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                   }
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               TextField(
                 controller: cantidadCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: InputDecoration(
+                decoration: _decoracionInput(
                   labelText: 'Cantidad en $unidadEntrada',
                 ),
               ),
@@ -352,6 +381,7 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
     final niveles = _construirNiveles(resumen.costoUnitarioTotal);
 
     return AlertDialog(
+      backgroundColor: _fondoDialogo,
       title: Text(
         widget.productoExistente == null ? 'Nuevo producto' : 'Editar producto',
       ),
@@ -375,22 +405,21 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                                 _imagenUrlActual!.isNotEmpty)
                           ? Image.network(_imagenUrlActual!, fit: BoxFit.cover)
                           : Container(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
+                              color: _rositaInput,
                               child: Icon(
                                 Icons.photo_outlined,
                                 color: Theme.of(
                                   context,
-                                ).colorScheme.primary.withValues(alpha: 0.45),
+                                ).colorScheme.primary.withValues(alpha: 0.55),
                               ),
                             ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         OutlinedButton.icon(
                           onPressed: _guardando
@@ -411,29 +440,31 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
               TextField(
                 controller: _nombreCtrl,
-                decoration: const InputDecoration(
+                decoration: _decoracionInput(
                   labelText: 'Nombre (ej. Vela Vainilla 6oz)',
                 ),
               ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _categoriaCtrl,
-                decoration: const InputDecoration(
+                decoration: _decoracionInput(
                   labelText: 'Categoría (vela, jabon, etc.)',
                 ),
               ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _extraCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
+                decoration: _decoracionInput(
                   labelText: 'Envase / empaque / extras por unidad (\$)',
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -479,13 +510,13 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                     ),
                   );
                 }),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 'Costo unitario total (C): \$${resumen.costoUnitarioTotal.toStringAsFixed(2)}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (niveles.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -505,10 +536,10 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 ...niveles.map(
                   (op) => Card(
-                    margin: const EdgeInsets.only(bottom: 6),
+                    margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       dense: true,
                       title: Text(
@@ -527,19 +558,19 @@ class _ProductoFormDialogState extends State<ProductoFormDialog> {
                   ),
                 ),
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               TextField(
                 controller: _precioCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
+                decoration: _decoracionInput(
                   labelText: 'Precio de venta final (\$)',
                   helperText:
                       'Toca un nivel sugerido o escribe el precio manualmente',
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               MargenBadgeWidget(
                 gananciaUnitaria: resumen.gananciaUnitaria,
                 margenPorcentaje: resumen.margenPorcentaje,

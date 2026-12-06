@@ -12,4 +12,6 @@ class MovimientoCapital {
     required this.monto,
     required this.fecha,
   });
+
+  bool get esAporte => tipo == 'inversion';
 }
